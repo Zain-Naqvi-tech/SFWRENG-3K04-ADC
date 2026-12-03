@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADC Monitoring System</title>
+<style>
+  :root {
+    --bg: #f4f6f9; --panel: #ffffff; --ink: #1d2733; --muted: #5d6b7a; --line: #dfe4ea;
+    --blue: #2f5d8a; --ok: #1e7a46; --ok-bg: #e3f4ea; --warn: #9a6200; --warn-bg: #fdf1dc;
+    --bad: #b3261e; --bad-bg: #fbe5e3; --unk: #5d6b7a; --unk-bg: #eceff3; --sim: #6b4fa0; --sim-bg: #f4f0fb;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: var(--blue); color: #fff; padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  header .clock { font-variant-numeric: tabular-nums; opacity: .9; }
+  header form, header .who { display: flex; gap: 6px; align-items: center; }
+  header input { padding: 5px 8px; border-radius: 4px; border: 0; width: 110px; }
+  main { max-width: 1280px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+  .grid2 { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+  h2 small { font-weight: 400; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .ok { color: var(--ok); background: var(--ok-bg); } .warn { color: var(--warn); background: var(--warn-bg); }
+  .bad { color: var(--bad); background: var(--bad-bg); } .unk { color: var(--unk); background: var(--unk-bg); }
+  button { font: inherit; padding: 4px 10px; border-radius: 4px; border: 1px solid var(--blue); background: #fff; color: var(--blue); cursor: pointer; }
+  button:hover { background: #eaf1f8; }
+  button:disabled { opacity: .45; cursor: default; background: #fff; }
+  button.primary { background: var(--blue); color: #fff; }
+  header button { border-color: #fff; color: #fff; background: transparent; }
+  .muted { color: var(--muted); }
+  .list { max-height: 260px; overflow-y: auto; }
+  .list div { padding: 5px 0; border-bottom: 1px solid var(--line); }
+  .sim { background: var(--sim-bg); border: 2px dashed var(--sim); }
+  .sim h2 { color: var(--sim); }
+  .simunits { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .simcard { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
+  .simcard .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; align-items: center; }
+  .simcard input { width: 90px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; }
+  .sim button { border-color: var(--sim); color: var(--sim); }
+  pre.report { background: #f7f9fb; border: 1px solid var(--line); border-radius: 6px; padding: 10px; margin: 10px 0 0; white-space: pre; overflow-x: auto; font-size: 13px; }
+  .form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .form select, .form input { padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; }
+  #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 6px; display: none; max-width: 90vw; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ADC Monitoring System <small style="font-size:12px;font-weight:normal;opacity:.7">version 6</small></h1>
+  <span class="clock"><span id="date"></span> <span class="muted" style="color:#dbe6f1" id="clock">t = 0 s</span></span>
+  <div id="auth"></div>
+</header>
+<main>
+  <section>
+    <h2>ADC units <small>connection, service state and availability (FR-COM-02, FR-COM-04)</small></h2>
+    <table><thead><tr><th>Unit</th><th>Location</th><th>Connection</th><th>Service state</th><th>Availability</th><th>Last contact</th><th>Data</th><th></th></tr></thead>
+    <tbody id="units"></tbody></table>
+  </section>
+  <section>
+    <h2>Alarms <small>(FR-ALM-01)</small></h2>
+    <table><thead><tr><th>Unit</th><th>Alarm</th><th>Malfunction</th><th>Category</th><th>Severity</th><th>Status</th><th>Raised</th><th>Acknowledged by</th><th></th></tr></thead>
+    <tbody id="alarms"></tbody></table>
+  </section>
+  <div class="grid2">
+    <section>
+      <h2>Inventory <small>current stock per slot (FR-INV-01)</small></h2>
+      <table><thead><tr><th>Unit</th><th>Slot</th><th>Medication</th><th>Qty</th><th>Expires</th></tr></thead>
+      <tbody id="inventory"></tbody></table>
+    </section>
+    <section>
+      <h2>Inventory alerts <small>for the pharmacy manager (FR-INV-02)</small></h2>
+      <table><thead><tr><th>Alert</th><th>Unit</th><th>Slot</th><th>Medication</th><th>Qty</th><th>Expires</th><th>Raised</th></tr></thead>
+      <tbody id="invalerts"></tbody></table>
+    </section>
+  </div>
+  <section>
+    <h2>Reports <small>operation report: pharmacy manager (FR-INV-03); maintenance report: IT administrator (FR-REC-01)</small></h2>
+    <div class="form">
+      <select id="rkind"><option value="operation">Operation report</option><option value="maintenance">Maintenance report</option></select>
+      <select id="runit"></select>
+      from <input id="rstart" type="datetime-local" value="2026-11-06T08:00">
+      to <input id="rend" type="datetime-local">
+      <button class="primary" onclick="runReport()">Generate</button>
+    </div>
+    <pre class="report" id="rout">Sign in, choose a report and a period, then Generate.</pre>
+  </section>
+  <div class="grid2">
+    <section>
+      <h2>Notifications</h2>
+      <div class="list" id="notes"></div>
+    </section>
+    <section>
+      <h2>Event log <small>latest entries (FR-REC-02)</small></h2>
+      <div class="list" id="events"></div>
+    </section>
+  </div>
+  <section>
+    <h2>Audit log <small>what the system and its users did</small></h2>
+    <div class="list" id="audit"></div>
+  </section>
+  <section class="sim">
+    <h2>ADC simulator <small>test tool standing in for the ADC sub-team's cabinets. Not part of the Monitoring System.</small></h2>
+    <div class="row" style="margin-bottom:10px"><button onclick="post('/api/skipday')">Skip forward a day</button>
+      <span class="muted">moves only the calendar date, so expiry alerts can be shown; connection timers are unaffected</span></div>
+    <div class="simunits" id="sims"></div>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+<script>
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const cls = v => ({ONLINE:"ok", NORMAL:"ok", "IN SERVICE":"ok", AVAILABLE:"ok", RESOLVED:"ok", INFO:"unk", LOW:"unk",
+  UNRESPONSIVE:"warn", "FREEZE PENDING":"warn", "SHUTDOWN PENDING":"warn", FROZEN:"warn", HIGH:"warn", ACKNOWLEDGED:"warn", WARNING:"warn", ESCALATED:"bad",
+  OFFLINE:"bad", "SHUT DOWN":"bad", UNCONFIRMED:"bad", UNAVAILABLE:"bad", CRITICAL:"bad", ACTIVE:"bad",
+  "STATUS UNKNOWN":"unk"}[v] || "unk");
+const badge = v => `<span class="badge ${cls(v)}">${esc(v)}</span>`;
+let state = null;
+
+function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 4000); }
+async function post(path, body) {
+  const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
+  const data = await r.json();
+  if (!r.ok) toast("Rejected: " + (data.error || r.status));
+  refresh();
+  return data;
+}
+async function signin(e) { e.preventDefault(); const f = e.target; await post("/api/signin", {user: f.user.value, password: f.password.value}); }
+function sim(unitId, action, extra) { return post("/api/sim", Object.assign({unitId, action}, extra || {})); }
+const mfChoice = {};   // remembers each unit's chosen malfunction across redraws
+const form = {};       // remembers simulator inputs across redraws
+const inp = (id, ph, type, w) => `<input id="${id}" placeholder="${ph}" type="${type || "text"}" style="width:${w || 90}px" value="${esc(form[id] || "")}" oninput="form['${id}'] = this.value">`;
+async function stock(cid, action) {
+  const v = name => (document.getElementById(name + "-" + cid) || {}).value;
+  const p = {dispense: "d", restock: "r", remove: "rm"}[action];
+  const r = await sim(cid, action, {slot: v(p + "slot"), medication: v("rmed"), lot: v(p + "lot"),
+                                    quantity: v(p + "qty"), expiry: v("rexp")});
+  if (r.error) toast(cid + " " + action + ": " + r.error);
+  else if (r.reply && r.reply.type === "NACK") toast(cid + " " + action + " refused by the Monitoring System: " + r.reply.reason);
+}
+async function runReport() {
+  const r = await post("/api/report", {kind: document.getElementById("rkind").value, unitId: document.getElementById("runit").value,
+                                       start: document.getElementById("rstart").value, end: document.getElementById("rend").value});
+  document.getElementById("rout").textContent = r.text || ("Rejected: " + (r.error || "unknown error"));
+}
+function simMalfunction(cid) { return sim(cid, "malfunction", {malfunctionType: document.getElementById("mf-" + cid).value}); }
+async function simSoftware(cid) {
+  const r = await sim(cid, "software", {version: (document.getElementById("sv-" + cid) || {}).value});
+  if (r.error) toast(cid + " software update: " + r.error);
+}
+async function simLogin(cid) {
+  const u = document.getElementById("lu-" + cid).value, p = document.getElementById("lp-" + cid).value;
+  form["lu-" + cid] = ""; form["lp-" + cid] = "";       // clear the boxes; the panel shows who is logged in
+  document.activeElement && document.activeElement.blur();   // let the panel redraw straight away
+  const r = await sim(cid, "login", {user: u, password: p});
+  const resp = r.response;
+  if (!resp) toast(`${cid} login: no response (is the network cut?)`);
+  else if (resp.decision !== "APPROVE") toast(`${cid} login denied: ${resp.reason}`);
+}
+
+let lastAuthKey = null;   // who the sign-in area was last drawn for (null = not drawn yet)
+function render() {
+  const s = state, user = s.user;
+  document.getElementById("clock").textContent = `t = ${s.time.toFixed(0)} s`;
+  document.getElementById("date").textContent = s.date;
+  const runit = document.getElementById("runit");
+  if (!runit.options.length) runit.innerHTML = s.units.map(u => `<option>${esc(u.unitId)}</option>`).join("");
+  const rend = document.getElementById("rend");
+  if (!rend.value) rend.value = s.date.replace(" ", "T");
+  document.getElementById("inventory").innerHTML = s.inventory.length ? s.inventory.map(i => `<tr>
+    <td>${esc(i.unitId)}</td><td>${esc(i.slot)}</td><td>${esc(i.medication)}</td><td>${i.quantity}</td><td>${esc(i.expiryDate)}</td></tr>`).join("")
+    : `<tr><td colspan="5" class="muted">No stock recorded</td></tr>`;
+  const kindBadge = {low_stock: "LOW STOCK", near_expiry: "NEAR EXPIRY", expired: "EXPIRED"};
+  document.getElementById("invalerts").innerHTML = s.inventoryAlerts.length ? s.inventoryAlerts.map(a => `<tr>
+    <td><span class="badge ${a.kind === "expired" ? "bad" : "warn"}">${kindBadge[a.kind]}</span></td><td>${esc(a.unitId)}</td><td>${esc(a.slot)}</td>
+    <td>${esc(a.medication)}</td><td>${a.quantity}</td><td>${esc(a.expiryDate)}</td><td>${esc(a.raisedAt)}</td></tr>`).join("")
+    : `<tr><td colspan="7" class="muted">No inventory alerts</td></tr>`;
+  document.getElementById("events").innerHTML = s.events.slice().reverse().map(e =>
+    `<div><span class="muted">${esc(e.time)}</span> <b>${esc(e.unitId)}</b> ${esc(e.type)} <span class="muted">${esc(e.eventId)}</span>
+     ${e.user !== "-" ? esc(e.user) : ""} <span class="muted">malfunction: ${esc(e.malfunction)}</span> ${esc(e.detail)}</div>`).join("");
+  // Rebuild the sign-in area only when who is signed in changes, so the
+  // once-a-second refresh doesn't wipe what is being typed into the form.
+  const authKey = user ? user.id + "/" + user.role : "";
+  if (authKey !== lastAuthKey) {
+    lastAuthKey = authKey;
+    document.getElementById("auth").innerHTML = user
+      ? `<div class="who">Signed in as <b>${esc(user.id)}</b> (${esc(user.role)}) <button onclick="post('/api/signout')">Sign out</button></div>`
+      : `<form onsubmit="signin(event)"><input name="user" placeholder="user" aria-label="user"><input name="password" type="password" placeholder="password" aria-label="password"><button>Sign in</button></form>`;
+  }
+
+  document.getElementById("units").innerHTML = s.units.map(u => `<tr>
+    <td><b>${esc(u.unitId)}</b></td><td>${esc(u.location)}</td><td>${badge(u.connection)}</td>
+    <td>${badge(u.service)}${u.pendingCommand ? ` <span class="muted">(${esc(u.pendingCommand)} sent)</span>` : ""}</td>
+    <td>${badge(u.availability)}</td><td>t = ${u.lastContact.toFixed(0)} s</td>
+    <td>${u.stale ? badge("STALE") : '<span class="muted">current</span>'}</td>
+    <td>${(u.service === "FROZEN" || u.service === "SHUT DOWN") ? `<button onclick="post('/api/release',{unitId:'${u.unitId}'})">Return to service</button>` : ""}</td></tr>`).join("");
+
+  document.getElementById("alarms").innerHTML = s.alarms.length ? s.alarms.slice().reverse().map(a => `<tr>
+    <td>${esc(a.unitId)}</td><td>${esc(a.alarmId)}</td><td>${esc(a.malfunction)}</td><td>${esc(a.category)}</td><td>${badge(a.severity)}</td><td>${badge(a.status)}</td>
+    <td>t = ${a.raisedAt.toFixed(0)} s</td><td>${esc(a.acknowledgedBy) || '<span class="muted">-</span>'}</td>
+    <td>${(a.status === "ACTIVE" || a.status === "ESCALATED") ? `<button onclick="post('/api/ack',{key:'${a.key}'})">Acknowledge</button>` : ""}</td></tr>`).join("")
+    : `<tr><td colspan="9" class="muted">No alarms</td></tr>`;
+
+  document.getElementById("notes").innerHTML = s.notifications.length ? s.notifications.slice().reverse().map(n =>
+    `<div>${badge(n.priority)} <b>${esc(n.unitId)}</b> to ${esc(n.recipient)}: ${esc(n.message)} <span class="muted">t = ${n.time.toFixed(0)} s</span></div>`).join("")
+    : `<div class="muted">No notifications</div>`;
+
+  document.getElementById("audit").innerHTML = s.audit.slice().reverse().map(e =>
+    `<div><span class="muted">t = ${e.time.toFixed(0)} s</span> <b>${esc(e.actor)}</b> ${esc(e.unitId)} ${esc(e.action)} <b>${esc(e.outcome)}</b> <span class="muted">${esc(e.detail)}</span></div>`).join("");
+
+  const sims = document.getElementById("sims");
+  sims.closest("section").style.display = s.simulators.length ? "" : "none";   // Deliverable 3: hidden when the real ADC is used
+  const ae = document.activeElement, active = ae && (ae.tagName === "INPUT" || ae.tagName === "SELECT") && ae.closest("#sims");
+  if (!active) {
+    sims.innerHTML = s.simulators.map(m => `<div class="simcard">
+      <b>${esc(m.unitId)}</b> <span class="muted">cabinet mode:</span> ${badge(m.mode)}
+      <span class="muted">network:</span> ${m.connected ? badge("ONLINE") : badge("OFFLINE")}
+      <div class="row"><span class="muted">software:</span> <b>${esc(m.softwareVersion)}</b>
+        ${inp("sv-" + m.unitId, "new version", "text", 90)} <button onclick="simSoftware('${m.unitId}')">Update software</button></div>
+      <div class="row"><span class="muted">current malfunction:</span> ${m.malfunction ? badge(m.malfunction) : '<span class="muted">none</span>'}</div>
+      <div class="row">Malfunction: <select id="mf-${m.unitId}" onchange="mfChoice['${m.unitId}'] = this.value">${m.faultTypes.map(f => `<option${mfChoice[m.unitId] === f ? " selected" : ""}>${esc(f)}</option>`).join("")}</select>
+        <button onclick="simMalfunction('${m.unitId}')">Report malfunction</button>
+        <button onclick="sim('${m.unitId}','clear')" ${m.malfunction ? "" : "disabled"}>Fault fixed</button></div>
+      <div class="row">
+        ${m.connected ? `<button onclick="sim('${m.unitId}','disconnect')">Cut network</button>` : `<button onclick="sim('${m.unitId}','reconnect')">Restore network</button>`}
+        ${m.ignoreCommands ? `<button onclick="sim('${m.unitId}','obey')">Confirm commands again</button>` : `<button onclick="sim('${m.unitId}','ignore')">Stop confirming commands</button>`}
+        <button onclick="sim('${m.unitId}','malformed')">Send malformed message</button></div>
+      ${m.session
+        ? `<div class="row">Logged in at cabinet: <b>${esc(m.session.userId)}</b>
+             <span class="muted">may ${esc(m.session.actions.join(", ").toLowerCase() || "do nothing")}</span>
+             <button onclick="sim('${m.unitId}','logout')">Log out</button></div>`
+        : `<div class="row">Log in at cabinet: ${inp("lu-" + m.unitId, "user", "text", 110)}
+             ${inp("lp-" + m.unitId, "password", "password", 110)}
+             <button onclick="simLogin('${m.unitId}')">Log in</button></div>`}
+      <div class="row muted">stock: ${m.stock.map(st => `<b>${esc(st.slot)}</b>: ${esc(st.medication)}, ${Object.entries(st.lots).map(([l, q]) => "lot " + esc(l) + " × " + q).join(", ") || "empty"}`).join(" · ") || "none"}</div>
+      <div class="row">Dispense: ${inp("dslot-" + m.unitId, "slot", "text", 50)} ${inp("dqty-" + m.unitId, "qty", "number", 60)}
+        <button onclick="stock('${m.unitId}','dispense')">Dispense</button></div>
+      <div class="row">Restock: ${inp("rslot-" + m.unitId, "slot", "text", 50)} ${inp("rmed-" + m.unitId, "medication", "text", 140)}
+        ${inp("rlot-" + m.unitId, "lot", "text", 60)} ${inp("rqty-" + m.unitId, "qty", "number", 60)}
+        ${inp("rexp-" + m.unitId, "expiry", "date", 140)} <button onclick="stock('${m.unitId}','restock')">Restock</button></div>
+      <div class="row">Remove: ${inp("rmslot-" + m.unitId, "slot", "text", 50)} ${inp("rmlot-" + m.unitId, "lot", "text", 60)}
+        ${inp("rmqty-" + m.unitId, "qty", "number", 60)} <button onclick="stock('${m.unitId}','remove')">Remove</button></div>
+    </div>`).join("");
+  }
+}
+async function refresh() { try { const r = await fetch("/api/state"); state = await r.json(); render(); } catch (e) {} }
+refresh(); setInterval(refresh, 1000);
+</script>
+</body>
+</html>
