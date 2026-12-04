@@ -25,24 +25,44 @@ their simulated cabinets and their purple simulator panel are not used, since th
 Python 3.9 or newer, nothing to install. Port 8000 must be free, so close their `run_demo.py` if it's running.
 Every start resets both systems, so the demo always begins the same way.
 
-## The demo (in this order)
+## Bonus demo: quick steps (anyone can run this)
 
-Cabinet logins: nurse `N001`/`1111`, pharmacist `P001`/`3333`, technician `T001`/`4444`.
+**Start:** open the repo folder in VS Code, open `adc/main.py`, click **▶ Run Python File** (or `cd adc` then `python main.py`).
+The cabinet opens on the left and the dashboard on the right (http://localhost:8000). Close their `run_demo.py` first (port 8000).
 
-| # | On the cabinet | On the Monitoring System dashboard |
-|---|---|---|
-| 1 | Just start it. The Activity panel shows our first messages, each with **ACK** | ADC-78-01 is **ONLINE**. Its stock (D1 to D4) is in the inventory table. D4 (MORP) has an **expired** alert, as on the cabinet |
-| 2 | Log in `P001`. **4 - Restock**: `LORA`, `2000`, `2099-01-01`, `10` | D1 LORA goes **20 → 30**. The event log shows a restock by P001 |
-| 3 | Log in `N001`. **3 - Dispense**: `P-1001`, `LORA`, `2`, then **Take dose and close** | D1 goes **30 → 29** |
-| 4 | **3 - Dispense**: `P-1002`, `AMOX`, `500`, then **Take dose, leave drawer open**. The cabinet goes SAFE, then the top bar turns dark blue: **FROZEN** | A **drawer_jam HIGH** alarm. The cabinet goes FREEZE PENDING, then **FROZEN** once we confirm |
-| 5 | Log in `T001`. **28 - Repair all**, then **7 - Resolve fault**: `F-1` | **Acknowledge** the alarm: it becomes RESOLVED. Then **Return to service** on ADC-78-01 |
-| 5 | The cabinet goes back to **Operational** by itself. **No restart needed** | ADC-78-01 is **IN SERVICE** |
-| 6 | **20 - Network down/up** (down). Log in `P001`, restock `ACET`, `2001`, `2099-01-01`, `5`. "Saved locally", messages waiting | Nothing arrives. D2 stays at 30 |
-| 6 | **24 - Skip 5 minutes**, twice. (Both systems share the clock, so this moves their time too) | ADC-78-01 goes **UNRESPONSIVE**, then **OFFLINE** |
-| 6 | **20 - Network down/up** (up). The waiting messages go out | ADC-78-01 is **ONLINE** again, and D2 goes **30 → 35** |
-| 7 | Restock `AMOX`, `3001`, `2098-06-30`, `5` (a different expiry date) | Their records refuse it. Our Activity panel shows their **NACK** and the reason |
-| 8 | **Do this last.** Log in `N001`. Dispense `P-1001`, `ACET`, `1000`, then **Take dose and close, but the lock jams** | A **lock_failure CRITICAL** alarm. They send SHUTDOWN, and we confirm: **SHUT DOWN** |
-| 8 | "SHUTDOWN command received" and a **Close** button. The cabinet window closes | The dashboard keeps running. Press **Ctrl+C** in the terminal to stop it |
+**Logins**
+
+| Where | Role | User | PIN / password | Can do |
+|---|---|---|---|---|
+| Cabinet | Nurse | `N001` | `1111` | Dispense |
+| Cabinet | Charge nurse | `C001` | `2222` | Dispense, emergency override |
+| Cabinet | Pharmacist | `P001` | `3333` | Restock |
+| Cabinet | Technician | `T001` | `4444` | Repair, resolve faults |
+| Cabinet | Admin | `A001` | `5555` | View logs, unlock accounts |
+| Dashboard (top right) | IT admin | `itadmin` | `admin123` | Acknowledge alarms, Return to service |
+
+Cabinet prompts: **Dispense** asks Patient ID, Drug ID, Dose (mg). **Restock** asks Drug ID, Batch ID, Expiry, Amount.
+Log in with button **1**, log out with **2**. Sign in to the dashboard as `itadmin` before step 4.
+
+**Steps (in this order)**
+
+| # | Log in as | Do on the cabinet | See on the dashboard |
+|---|---|---|---|
+| 1 | Nobody | Just start it. Activity panel shows messages with **ACK** | ADC-78-01 **ONLINE**. D1 to D4 in the inventory table, D4 MORP **expired** |
+| 2 | `P001` / `3333` | **4 Restock**: `LORA`, `2000`, `2099-01-01`, `10` | D1 LORA **20 → 30**, restock by P001 in the event log |
+| 3 | `N001` / `1111` | **3 Dispense**: `P-1001`, `LORA`, `2`, then **Take dose and close** | D1 **30 → 29** |
+| 4 | `N001` / `1111` | **3 Dispense**: `P-1002`, `AMOX`, `500`, then **Take dose, leave drawer open**. Cabinet goes SAFE, then **FROZEN** (dark blue bar) | **drawer_jam HIGH** alarm. FREEZE PENDING, then **FROZEN** |
+| 5 | `T001` / `4444` | **28 Repair all**, then **7 Resolve fault**: `F-1` | Click **Acknowledge** (alarm RESOLVED), then **Return to service** on ADC-78-01 |
+| 6 | Nobody | Cabinet goes back to **Operational** by itself (RELEASE). No restart | ADC-78-01 **IN SERVICE** |
+| 7 | `P001` / `3333` | **20 Network down/up** (down). **4 Restock**: `ACET`, `2001`, `2099-01-01`, `5`. Shows "Saved locally" | Nothing arrives. D2 stays at 30 |
+| 8 | Same | **24 Skip 5 minutes**, twice | ADC-78-01 **UNRESPONSIVE**, then **OFFLINE** |
+| 9 | Same | **20 Network down/up** (up). Queued messages go out | ADC-78-01 **ONLINE**, D2 **30 → 35** |
+| 10 | `P001` / `3333` | **4 Restock**: `AMOX`, `3001`, `2098-06-30`, `5` (wrong expiry) | Refused. Cabinet Activity panel shows their **NACK** and the reason |
+| 11 | `N001` / `1111` | **Do this last.** **3 Dispense**: `P-1001`, `ACET`, `1000`, then **Take dose and close, but the lock jams** | **lock_failure CRITICAL**, SHUTDOWN sent, **SHUT DOWN** |
+| 12 | Nobody | "SHUTDOWN command received", click **Close** | Dashboard keeps running. **Ctrl+C** in the terminal to stop |
+
+To run it again, just start `main.py` again: every start resets both systems.
+If you're asked: normal case = steps 2 and 3, off-normal = 4 to 6 (freeze/release), 7 to 9 (link drop), 10 (NACK), 11 (shutdown).
 
 ## What crosses the boundary
 
