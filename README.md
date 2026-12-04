@@ -40,6 +40,17 @@ The cabinet opens on the left and the dashboard on the right (http://localhost:8
 | 3 | Cabinet: **3 Dispense**, `P-1001`, `LORA`, `2`, then **Take dose and close** | Cabinet D1 goes 20 → 19 |
 | 4 | Look at both screens | **Dashboard:** D1 LORA = **19**, a dispense by N001 in the event log. **Cabinet Activity panel:** `DISPENSE` "SENT, and the Monitoring System accepted it (**ACK**)" |
 
+## Bonus demo 2: FREEZE, MS → ADC (off-normal)
+
+Right after demo 1 (nurse still logged in). A drawer is left open, the ADC sends `MALFUNCTION`, the MS sends `FREEZE`
+back, and the ADC freezes and replies `COMMAND_CONFIRM`.
+
+| # | Do | See |
+|---|---|---|
+| 1 | Cabinet: **3 Dispense**, `P-1002`, `AMOX`, `500`, then **Take dose, leave drawer open** | Cabinet goes **SAFE**. Activity panel: `MALFUNCTION` sent, **ACK** |
+| 2 | Look at the dashboard | **drawer_jam HIGH** alarm. ADC-78-01 goes FREEZE PENDING |
+| 3 | Look at both screens | **Cabinet:** "FREEZE command received from the Monitoring System. Cabinet frozen." and a dark blue **FROZEN** bar. **Dashboard:** ADC-78-01 **FROZEN** (our `COMMAND_CONFIRM` arrived) |
+
 If it goes wrong, close the window and run `main.py` again: every start resets both systems.
 
 ## What crosses the boundary
