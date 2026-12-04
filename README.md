@@ -25,44 +25,22 @@ their simulated cabinets and their purple simulator panel are not used, since th
 Python 3.9 or newer, nothing to install. Port 8000 must be free, so close their `run_demo.py` if it's running.
 Every start resets both systems, so the demo always begins the same way.
 
-## Bonus demo: quick steps (anyone can run this)
+## Bonus demo: one dispense, ADC → MS and back
 
-**Start:** open the repo folder in VS Code, open `adc/main.py`, click **▶ Run Python File** (or `cd adc` then `python main.py`).
-The cabinet opens on the left and the dashboard on the right (http://localhost:8000). Close their `run_demo.py` first (port 8000).
+We show one exchange: a nurse dispenses at the cabinet, the ADC sends a `DISPENSE` message, the Monitoring System
+updates its stock and replies `ACK`.
 
-**Logins**
+**Start:** open `adc/main.py` in VS Code and click **▶ Run Python File** (or `cd adc` then `python main.py`).
+The cabinet opens on the left and the dashboard on the right (http://localhost:8000). Port 8000 must be free.
 
-| Where | Role | User | PIN / password | Can do |
-|---|---|---|---|---|
-| Cabinet | Nurse | `N001` | `1111` | Dispense |
-| Cabinet | Charge nurse | `C001` | `2222` | Dispense, emergency override |
-| Cabinet | Pharmacist | `P001` | `3333` | Restock |
-| Cabinet | Technician | `T001` | `4444` | Repair, resolve faults |
-| Cabinet | Admin | `A001` | `5555` | View logs, unlock accounts |
-| Dashboard (top right) | IT admin | `itadmin` | `admin123` | Acknowledge alarms, Return to service |
+| # | Do | See |
+|---|---|---|
+| 1 | Nothing. Point at the dashboard's inventory table | ADC-78-01 **ONLINE**, D1 LORA = **20** |
+| 2 | Cabinet: **1 Log in**, badge `N001`, PIN `1111` | Logged in as the nurse |
+| 3 | Cabinet: **3 Dispense**, `P-1001`, `LORA`, `2`, then **Take dose and close** | Cabinet D1 goes 20 → 19 |
+| 4 | Look at both screens | **Dashboard:** D1 LORA = **19**, a dispense by N001 in the event log. **Cabinet Activity panel:** `DISPENSE` "SENT, and the Monitoring System accepted it (**ACK**)" |
 
-Cabinet prompts: **Dispense** asks Patient ID, Drug ID, Dose (mg). **Restock** asks Drug ID, Batch ID, Expiry, Amount.
-Log in with button **1**, log out with **2**. Sign in to the dashboard as `itadmin` before step 4.
-
-**Steps (in this order)**
-
-| # | Log in as | Do on the cabinet | See on the dashboard |
-|---|---|---|---|
-| 1 | Nobody | Just start it. Activity panel shows messages with **ACK** | ADC-78-01 **ONLINE**. D1 to D4 in the inventory table, D4 MORP **expired** |
-| 2 | `P001` / `3333` | **4 Restock**: `LORA`, `2000`, `2099-01-01`, `10` | D1 LORA **20 → 30**, restock by P001 in the event log |
-| 3 | `N001` / `1111` | **3 Dispense**: `P-1001`, `LORA`, `2`, then **Take dose and close** | D1 **30 → 29** |
-| 4 | `N001` / `1111` | **3 Dispense**: `P-1002`, `AMOX`, `500`, then **Take dose, leave drawer open**. Cabinet goes SAFE, then **FROZEN** (dark blue bar) | **drawer_jam HIGH** alarm. FREEZE PENDING, then **FROZEN** |
-| 5 | `T001` / `4444` | **28 Repair all**, then **7 Resolve fault**: `F-1` | Click **Acknowledge** (alarm RESOLVED), then **Return to service** on ADC-78-01 |
-| 6 | Nobody | Cabinet goes back to **Operational** by itself (RELEASE). No restart | ADC-78-01 **IN SERVICE** |
-| 7 | `P001` / `3333` | **20 Network down/up** (down). **4 Restock**: `ACET`, `2001`, `2099-01-01`, `5`. Shows "Saved locally" | Nothing arrives. D2 stays at 30 |
-| 8 | Same | **24 Skip 5 minutes**, twice | ADC-78-01 **UNRESPONSIVE**, then **OFFLINE** |
-| 9 | Same | **20 Network down/up** (up). Queued messages go out | ADC-78-01 **ONLINE**, D2 **30 → 35** |
-| 10 | `P001` / `3333` | **4 Restock**: `AMOX`, `3001`, `2098-06-30`, `5` (wrong expiry) | Refused. Cabinet Activity panel shows their **NACK** and the reason |
-| 11 | `N001` / `1111` | **Do this last.** **3 Dispense**: `P-1001`, `ACET`, `1000`, then **Take dose and close, but the lock jams** | **lock_failure CRITICAL**, SHUTDOWN sent, **SHUT DOWN** |
-| 12 | Nobody | "SHUTDOWN command received", click **Close** | Dashboard keeps running. **Ctrl+C** in the terminal to stop |
-
-To run it again, just start `main.py` again: every start resets both systems.
-If you're asked: normal case = steps 2 and 3, off-normal = 4 to 6 (freeze/release), 7 to 9 (link drop), 10 (NACK), 11 (shutdown).
+If it goes wrong, close the window and run `main.py` again: every start resets both systems.
 
 ## What crosses the boundary
 
