@@ -32,6 +32,7 @@ Malfunction on every entry
     "unknown"            on an entry the system created: the system could not
                          know the unit's fault state. Units may not send it.
 """
+from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime

@@ -17,6 +17,7 @@ the fields its event type guarantees (REQUIRED_DETAILS in event_logger.py).
 
 Downtime (glossary): time a unit is OFFLINE, FROZEN or SHUT DOWN.
 """
+from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta

@@ -29,6 +29,7 @@ Active issues (FR-INV-02): a slot's issues are recalculated after every
 restock, dispense and removal, and every slot's when the date changes. An
 issue appears when its condition starts and disappears when it ends.
 """
+from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date, timedelta

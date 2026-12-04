@@ -22,6 +22,7 @@ Invariant (FR-INV-02): every inventory issue the Inventory Manager reports has
 an active alert shown to the pharmacy manager once sync_inventory_alerts has
 run, and no alert is active without its issue.
 """
+from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from datetime import date, datetime
